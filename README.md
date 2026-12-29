@@ -16,16 +16,47 @@ O que vocês digitam fica só no navegador de cada aparelho. Nada é enviado par
 - Rios, mar e nomes de bairros nos mapas são aproximados.
 - A sincronização entre aparelhos só funciona na versão hospedada no Claude.
 
-## Arquivos
+## Como está organizado
+
+Cinco áreas: Início, Explorar, Minha viagem, Finanças e Mais.
+
+- **Minha viagem** é o único roteiro que alimenta o início, a contagem e a meta.
+- **Alternativas** são roteiros salvos, editáveis e comparáveis, sem efeito na viagem.
+- **Pré-visualização** mostra um roteiro pronto sem salvar nada.
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `dados.js` | cidades, passeios, estádios e fontes |
-| `calculo.js` | roteiro, orçamento, metas e sugestões |
-| `nucleo.js` | estado, desfazer e navegação |
-| `telas.js`, `telas2.js` | telas |
+| `dados.js` | 14 cidades principais, 183 atrações, estádios, roteiros prontos, fontes e `FOTOS` |
+| `calculo.js` | programação dos dias, orçamento, poupança e recomendações, sem interface |
+| `nucleo.js` | estado, gravação, desfazer, navegação e fotos |
+| `explorar.js` | boas-vindas, roteiros, questionário, comparador, cidades, passeios e votação |
+| `viagem.js` | início, minha viagem, mapa da Europa e montagem em 7 passos |
+| `financas.js` | resumo, orçamento, meta, movimentações e simulações |
+| `mais.js`, `exportar.js` | checklist, roteiros salvos, backup, PDF, CSV e partida |
 | `mapa.js`, `ruas.js`, `mapa-*.js` | mapa da Europa e ruas das cidades |
-| `exportar.js` | backup, CSV, PDF e compartilhamento |
+
+Ao mudar um arquivo, aumente o `?v=` dele em `index.html`, para o navegador não usar a cópia antiga.
+
+## Fotos
+
+Coloque os arquivos no repositório, por exemplo em `fotos/`, e preencha `FOTOS` em `dados.js`:
+
+```js
+const FOTOS={
+  lis:{src:'fotos/lis.jpg',alt:'Bonde em Alfama',autor:'Nome',licenca:'CC BY 4.0',fonte:'https://...'}
+};
+```
+
+Chaves aceitas:
+
+- cidades: `lis`, `por`, `mad`...
+- atrações e estádios que são atração: o id em `BRUTO`, como `belem` ou `luz`
+- demais estádios: `est` + posição na lista `ESTADIOS`, começando em 0, como `est6`
+- roteiros prontos: `m-` + id, como `m-completa`
+- capa do site: `capa`
+- entradas da tela inicial: `e-roteiros`, `e-descobrir`, `e-zero`, `e-orcar`
+
+Sem foto, ou se o arquivo falhar, aparece a ilustração. Fotos adicionadas pelos usuários ficam no aparelho deles e têm prioridade. Os cartões cortam em 3:2, 4:3 e quadrado: fotos horizontais de cerca de 1200 px de largura, com o assunto no centro, funcionam em todos.
 
 ## Créditos
 

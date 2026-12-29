@@ -123,21 +123,68 @@ function suggest(ST,p){const base=budget(ST,p).total,out=[],had=new Set(viola(ST
  return out.sort((a,b)=>(a.g[0]-a.g[1])-(b.g[0]-b.g[1])||(a.d[0]-a.d[1])-(b.d[0]-b.d[1])||b.ec-a.ec)}
 // Dinheiro guardado
 const APORTE=['aporte','extra','decimo','plr','bonus'];
+// Resultado separa: destinado (tudo que guardaram), avulso (gasto em viagem que não vale mais) e util (o que serve para esta viagem)
 function finance(ST,p,B){const f=ST.fin,ini=/^\d{4}-\d\d$/.test(f.ini)?f.ini:'2027-01',fim=p.start.slice(0,7),hoje=iso(new Date()).slice(0,7),r=num(f.rend)/100,meta=f.meta?num(f.meta):B.total;
- const M=[];let[y,m]=ini.split('-').map(Number);while(M.length<120){const k=y+'-'+String(m).padStart(2,'0');if(k>fim)break;M.push(k);if(++m>12){m=1;y++}}
- const mv=ST.fin.mov||[],pg=Object.entries(p.ov||{}).filter(([,o])=>o.pago!=null).map(([key,o])=>({key,v:num(o.pago),q:o.q??2,d:(o.d||hoje).slice(0,7)}));
+ const lim=/^\d{4}-\d\d$/.test(f.prazo||'')&&f.prazo>=ini&&f.prazo<fim?f.prazo:fim,M=[];let[y,m]=ini.split('-').map(Number);while(M.length<120){const k=y+'-'+String(m).padStart(2,'0');if(k>fim)break;M.push(k);if(++m>12){m=1;y++}}
+ const mv=ST.fin.mov||[],pg=Object.entries(p.ov||{}).filter(([,o])=>o.pago!=null).map(([key,o])=>({key,v:num(o.pago),q:o.q??2,d:(o.d||hoje).slice(0,7)})),av=(f.avulso||[]).map(o=>({av:1,v:num(o.v),q:o.q??2,d:(o.d||hoje).slice(0,7)}));pg.push(...av);
  const cx=ST.cambio||[],cxv=c=>num(c.q)*num(c.r)*(1+num(c.i)/100)+num(c.t);
  const inM=(x,k,i)=>x===k||(i===0&&x<k)||(k===M.at(-1)&&x>k),pay=[['voo','2029-10'],['jogos','2030-01']];
  let sal=0,dest=0,plan=0,rows=[],projS=0,proj=0;const falta=Object.fromEntries(B.cats.map(c=>[c.k,c.lines.filter(l=>l.tipo!=='pago').reduce((a,l)=>a+l.b,0)]));
  M.forEach((k,i)=>{const ano=k.slice(0,4),ap=[0,1].map(q=>num(f.plano?.[ano]?.[q])+(k.endsWith('-12')?num(f.decimo?.[q]):0)),re=[0,1].map(q=>mv.filter(z=>z.q===q&&APORTE.includes(z.t)&&inM(z.d.slice(0,7),k,i)).reduce((a,z)=>a+num(z.v),0));
   const ren=mv.filter(z=>z.t==='rend'&&inM(z.d.slice(0,7),k,i)).reduce((a,z)=>a+num(z.v),0),sq=mv.filter(z=>z.t==='saque'&&inM(z.d.slice(0,7),k,i)).reduce((a,z)=>a+num(z.v),0),dp=pg.filter(z=>inM(z.d,k,i)).reduce((a,z)=>a+z.v,0),eu=cx.filter(z=>inM((z.d||hoje).slice(0,7),k,i)).reduce((a,z)=>a+cxv(z),0);
-  sal+=re[0]+re[1]+ren-sq-dp-eu;dest+=re[0]+re[1]+ren-sq;plan=plan*(1+r)+ap[0]+ap[1];
-  const fut=k>=hoje;const has=re[0]+re[1]>0;if(!fut||k<hoje){proj=dest;projS=sal}else{const e=(proj>0?projS*r:0),a=has?re[0]+re[1]:ap[0]+ap[1];proj+=a+(has?ren||e:e)-sq;projS+=a+(has?ren||e:e)-sq-dp-eu;for(const[c,q]of pay)if(k===q)projS-=falta[c]||0}
+  const da=av.filter(z=>inM(z.d,k,i)).reduce((a,z)=>a+z.v,0);sal+=re[0]+re[1]+ren-sq-dp-eu;dest+=re[0]+re[1]+ren-sq-da;plan=plan*(1+r)+ap[0]+ap[1];
+  // Dinheiro de antes do plano soma ao aporte do mês, não o substitui
+  const reM=mv.filter(z=>APORTE.includes(z.t)&&z.d.slice(0,7)===k).reduce((a,z)=>a+num(z.v),0),ant=re[0]+re[1]-reM,fut=k>=hoje,has=reM>0;if(!fut||k<hoje){proj=dest;projS=sal}else{const j=i?0:dp+eu;proj+=ant;projS+=ant-j;const e=Math.max(0,projS)*r,a=has?reM:ap[0]+ap[1];proj+=a+(has?ren||e:e)-sq;projS+=a+(has?ren||e:e)-sq-dp-eu+j;for(const[c,q]of pay)if(k===q)projS-=falta[c]||0}
   rows.push({k,ap,re,ren,dp,sal,dest,plan,proj,projS,fut,st:k>hoje?'Futuro':re[0]+re[1]>=ap[0]+ap[1]?'Em dia':k===hoje?'Este mês':re[0]+re[1]>0?'Parcial':'Atrasado'})});
  const tot=q=>mv.filter(z=>z.q===q&&APORTE.includes(z.t)).reduce((a,z)=>a+num(z.v),0)-mv.filter(z=>z.q===q&&z.t==='saque').reduce((a,z)=>a+num(z.v),0);
  const rend=mv.filter(z=>z.t==='rend').reduce((a,z)=>a+num(z.v),0),gu=[tot(0),tot(1)],destinado=gu[0]+gu[1]+rend,pago=pg.reduce((a,z)=>a+z.v,0),euros=cx.reduce((a,z)=>a+cxv(z),0),disp=destinado-pago-euros;
- const rest=M.filter(k=>k>=hoje).length,n=Math.max(0,rest),fal=Math.max(0,meta-destinado),fv=r?destinado*Math.pow(1+r,n):destinado,ann=r?(Math.pow(1+r,n)-1)/r:n,mensal=n?Math.max(0,meta-fv)/ann:fal;
- const fimP=rows.at(-1)?.proj??destinado,ating=rows.find(x=>x.proj>=meta)?.k||null;const pq=[0,1].map(q=>pg.filter(z=>z.q===q).reduce((a,z)=>a+z.v,0)),ac=mv.filter(z=>z.t==='acerto');const dif=(pq[0]-pq[1])/2-ac.filter(z=>z.q===1).reduce((a,z)=>a+num(z.v),0)+ac.filter(z=>z.q===0).reduce((a,z)=>a+num(z.v),0);
- return{rows,meta,destinado,pago,euros,disp,gu,rend,falta:fal,pct:meta?Math.min(100,destinado/meta*100):0,meses:n,mensal,fimP,ating,dif,minS:Math.min(0,...rows.filter(x=>x.fut).map(x=>x.projS))}}
+ const avulso=av.reduce((a,z)=>a+z.v,0),util=destinado-avulso,MR=M.filter(k=>k>=hoje&&k<=lim),n=MR.length,fal=Math.max(0,meta-util),// Mesma projeção da tabela: o que já foi pago, ou será em out/2029 e jan/2030, deixa de render
+ chega=a=>{let T=util,S=disp;for(const k of MR){const e=Math.max(0,S)*r;T+=a+e;S+=a+e;for(const[c,q]of pay)if(k===q)S-=falta[c]||0}return T},acha=()=>{if(chega(0)>=meta)return 0;let lo=0,hi=fal/n;for(let i=0;i<50;i++){const m=(lo+hi)/2;chega(m)<meta?lo=m:hi=m}return hi},mensal=!n?fal:r?acha():fal/n,mensal0=n?fal/n:fal,aportes=mensal*Math.max(1,n),rendEst=Math.max(0,meta-util-aportes);
+ const fimP=rows.find(x=>x.k===lim)?.proj??util,ating=rows.find(x=>x.proj>=meta)?.k||null;const pq=[0,1].map(q=>pg.filter(z=>z.q===q).reduce((a,z)=>a+z.v,0)),ac=mv.filter(z=>z.t==='acerto');const dif=(pq[0]-pq[1])/2-ac.filter(z=>z.q===1).reduce((a,z)=>a+num(z.v),0)+ac.filter(z=>z.q===0).reduce((a,z)=>a+num(z.v),0);
+ return{rows,meta,destinado,pago,euros,disp,gu,rend,falta:fal,pct:meta?Math.min(100,Math.max(0,util)/meta*100):0,meses:n,util,avulso,lim,de:MR[0]||null,mensal0,aportes,rendEst,r,mensal,fimP,ating,dif,minS:Math.min(0,...rows.filter(x=>x.fut).map(x=>x.projS))}}
 function simula(v,r,n,prog=0,extra=0,ret=0){let s=0;for(let i=0;i<n;i++){s=s*(1+r)+2*v*Math.pow(1+prog,Math.floor(i/12))+(i%12===11?extra:0)}return Math.max(0,s-ret)}
 function cambioRes(ST,B){const L=ST.cambio||[],E=L.filter(x=>x.m==='EUR'),q=E.reduce((a,x)=>a+num(x.q),0),us=E.reduce((a,x)=>a+Math.min(num(x.u),num(x.q)),0),c=E.reduce((a,x)=>a+num(x.q)*num(x.r)*(1+num(x.i)/100)+num(x.t),0);return{q,saldo:q-us,c,med:q?c/q:0,precisa:B.eur,falta:Math.max(0,B.eur-(q-us)),pct:B.eur?Math.min(100,(q-us)/B.eur*100):0}}
+
+// Arredonda as partes para que a soma mostrada seja igual ao total mostrado
+function parc(L,total){const T=Math.round(total),f=L.map(v=>Math.floor(v+1e-9)),o=L.map((v,i)=>[v-f[i],i]).sort((a,b)=>b[0]-a[0]);let d=T-f.reduce((a,b)=>a+b,0);for(let i=0;d>0&&o.length;i++,d--)f[o[i%o.length][1]]++;return f}
+// Quanto um passeio soma ao total, item por item
+function acresc(ST,p,id){const a=atrOf(ST,id);if(!a||!p.stops.some(s=>s.c===a.c))return null;const sem=structuredClone(p),com=structuredClone(p);delete sem.att[id];com.att[id]??={};const x=budget(ST,sem),y=budget(ST,com),k=b=>Object.fromEntries(b.cats.flatMap(c=>c.lines).map(l=>[l.key,l])),A=k(x),C=k(y),o=[];
+ for(const q in C){const d=C[q].b-(A[q]?.b||0);if(Math.abs(d)>.004)o.push({n:q==='at-'+id?'Ingresso para os dois':C[q].n,v:d,key:q})}return{L:o,t:y.total-x.total}}
+const deltaNoite=(ST,p,i,d)=>{const q=structuredClone(p);q.stops[i].n+=d;if(q.stops[i].n<1)return 0;return budget(ST,q).total-budget(ST,p).total};
+// Números de um roteiro, usados nos cartões, no comparador e nas recomendações
+function metricas(ST,p){const b=budget(ST,p),r=routeStats(ST,p),S=schedule(ST,p),D=totalDays(p),f=finance({...ST,fin:{...ST.fin,meta:''}},p,b);
+ return{b,r,S,D,N:nights(p),t:b.total,h:r.h,paises:[...new Set(p.stops.map(s=>cityOf(ST,s.c).pais))],cid:p.stops.map(s=>s.c),j:p.games.length,bra:braN(p),atr:Object.keys(p.att).filter(k=>!p.att[k].livre&&p.stops.some(s=>s.c===atrOf(ST,k)?.c)).length,m:f.mensal/2,livre:S.days.reduce((a,d)=>a+Math.max(0,cap(p,d)-d.used),0),porDia:b.total/Math.max(1,D)}}
+// ---- Recomendações. Tudo é determinístico: as mesmas respostas dão sempre os mesmos roteiros.
+const ESTILOS=['Super econômico','Econômico','Equilibrado','Confortável'];
+const GOSTOS=[['f','Futebol'],['e','Estádios'],['c','Gastronomia'],['h','História'],['m','Museus'],['a','Arquitetura'],['k','Compras'],['p','Praias'],['n','Natureza'],['r','Experiências românticas'],['o','Vida noturna'],['g','Passeios gratuitos']];
+const FOCOS=[['custo','Gastar menos'],['destinos','Conhecer mais destinos'],['tempo','Reduzir deslocamentos'],['conforto','Ter mais conforto'],['jogos','Assistir a mais jogos'],['calma','Aproveitar melhor cada cidade']];
+const minN=s=>Math.max(2,s.g+1);
+function poeJogos(S,J){const H=S.filter(s=>CIDADES[s.c]?.sede===1);let t=S.reduce((a,s)=>a+s.g,0);if(J&&!H.length)return false;while(t<J){H.sort((a,b)=>(b.n-b.g)-(a.n-a.g))[0].g++;t++}while(t>J){S.filter(s=>s.g).sort((a,b)=>b.g-a.g)[0].g--;t--}return true}
+function encaixa(S,N){if(S.reduce((a,s)=>a+minN(s),0)>N)return false;const T=S.reduce((a,s)=>a+s.n,0);if(T!==N)S.forEach(s=>s.n=Math.max(minN(s),Math.round(s.n/T*N)));let d=N-S.reduce((a,s)=>a+s.n,0),q=s=>s.n/(CIDADES[s.c]?.q||3);while(d){const L=S.filter(s=>d>0||s.n>minN(s)).sort((a,b)=>d>0?q(a)-q(b):q(b)-q(a));if(!L.length)return false;L[0].n+=Math.sign(d);d-=Math.sign(d)}return true}
+const refDe=(S,e,bra,r)=>'c-'+S.map(s=>s.c+s.n+(s.g?'x'+s.g:'')).join('_')+`-${e}-${bra?1:0}-${r}`;
+function candidatos(a){const N=a.dias-2,J=a.jogos,req=a.paises||[],cid=a.cid||[],out=new Map(),e=a.est??1,rit=a.ritmo||'e',bra=J>0&&a.bra!=='tanto';
+ const obr=(S,s)=>cid.includes(s.c)||(req.includes(CIDADES[s.c].pais)&&S.filter(z=>CIDADES[z.c].pais===CIDADES[s.c].pais).length<2)||(J&&CIDADES[s.c].sede===1&&S.filter(z=>CIDADES[z.c].sede===1).length<2);
+ const tenta=(S,id)=>{S=S.map(s=>({...s}));const ori=S.map(s=>s.c+s.n+s.g).join();for(const k of cid)if(!S.some(s=>s.c===k))S.push({c:k,n:CIDADES[k].q,g:0});
+  while(S.length>1){const X=S.map(s=>({...s}));if(poeJogos(X,J)&&encaixa(X,N)){S=X;break}const t=S.filter(s=>!obr(S,s)).sort((x,y)=>req.includes(CIDADES[x.c].pais)-req.includes(CIDADES[y.c].pais)||x.g-y.g||S.indexOf(y)-S.indexOf(x))[0];if(!t)return;S=S.filter(s=>s!==t)}
+  if(S.length===1&&!(poeJogos(S,J)&&encaixa(S,N)))return;if(S.reduce((x,s)=>x+s.n,0)!==N)return;
+  const igual=S.map(s=>s.c+s.n+s.g).join()===ori;if(!igual&&S.length>2){const p={stops:S,games:[],set:SET0(),trechos:{}};const o=optimize({cidades:{},atracoes:{}},p,'equil');if(o)S=o.p.stops}
+  const k=S.map(s=>s.c).sort().join();if(!out.has(k)||igual)out.set(k,{ref:refDe(S,e,bra,rit),mod:igual?id:'',igual})};
+ const ex=m=>m.s.split(',').map(x=>{const q=/^([a-z]+)(\d+)(\**)$/.exec(x);return{c:q[1],n:+q[2],g:q[3].length}});
+ for(const m of MODELOS)tenta(ex(m),m.id);
+ if(req.length||cid.length){const V=Object.keys(CIDADES).filter(k=>!CIDADES[k].hide),de=p=>V.filter(k=>CIDADES[k].pais===p).sort((x,y)=>CIDADES[x].h-CIDADES[y].h),L=n=>[...new Set([...cid,...req.flatMap(p=>de(p).slice(0,n))])];
+  for(const n of[1,2]){let K=L(n);if(J&&!K.some(k=>CIDADES[k].sede===1))K=['mad',...K];tenta(K.map(c=>({c,n:CIDADES[c].q,g:0})),'')}}
+ return[...out.values()]}
+// Critérios de 0 a 2 pontos. "falha" lista o que era obrigatório e não foi atendido.
+function avalia(a,C){const f0={custo:c=>c.m.t,destinos:c=>-c.m.cid.length,tempo:c=>c.m.h,conforto:c=>c.m.cid.length*10+c.m.h,jogos:c=>-c.p.stops.filter(s=>CIDADES[s.c]?.sede).reduce((x,s)=>x+s.n,0),calma:c=>-c.m.N/c.m.cid.length}[a.foco];const ord=f0?[...new Set(C.map(f0))].sort((x,y)=>x-y):[];
+ for(const c of C){const m=c.m,K=[],falha=[],ced=[],ad=(n,v,x)=>K.push({n,v,x});
+  if(a.dias)m.D===a.dias?ad('Duração',2,`${m.D} dias, como pediram`):falha.push(`tem ${m.D} dias, e não ${a.dias}`);
+  if(a.jogos!=null)(a.minimo?m.j>=a.jogos:m.j===a.jogos||a.jogos>=5&&m.j>=5)?ad('Jogos',2,a.jogos?`${m.j} ${m.j===1?'jogo':'jogos'}`:'sem jogos, como pediram'):falha.push(`tem ${m.j} jogos, e não ${a.jogos}`);
+  if(a.jogos!==0&&a.bra==='sim')m.bra?ad('Brasil',2,'inclui um jogo do Brasil'):falha.push('não tem jogo do Brasil');else if(a.jogos!==0&&a.bra==='quer'){ad('Brasil',m.bra?2:0,m.bra?'inclui um jogo do Brasil':'sem jogo do Brasil')}
+  const fp=(a.paises||[]).filter(x=>!m.paises.includes(x)),ep=a.paises?.length?m.paises.filter(x=>!a.paises.includes(x)):[];if(a.paises?.length){if(fp.length)falha.push('não passa por '+fp.join(' e '));else ad('Países',ep.length?1:2,ep.length?`passa por todos, e também por ${ep.join(' e ')}`:'exatamente os países escolhidos');if(ep.length)ced.push('Inclui '+ep.join(' e ')+', que vocês não pediram')}
+  const fc=(a.cid||[]).filter(x=>!m.cid.includes(x));if(fc.length)falha.push('não passa por '+fc.map(x=>CIDADES[x].n).join(' e '));
+  if(a.orc){const d=m.t-a.orc,R=x=>'R$\u00a0'+Math.round(x).toLocaleString('pt-BR');c.dif=d;ad('Orçamento',d<=0?2:d<=a.orc*.1?1:0,d<=0?`sobram ${R(-d)}`:`passa ${R(d)} do limite`);if(d>0)ced.push(`Gastar ${R(d)} a mais, ou cortar esse valor`)}
+  const q=m.N/m.cid.length,rt=a.ritmo||'e',v=rt==='t'?(q>=4?2:q>=3.3?1:0):rt==='i'?(q<=3?2:q<=3.7?1:0):(q>=3&&q<=4.4?2:1);ad('Ritmo',v,`${q.toFixed(1).replace('.',',')} noites por cidade em média`);if(v===0)ced.push(rt==='t'?'Trocar de cidade mais vezes do que gostariam':'Ver menos cidades do que gostariam');
+  if(a.gostos?.length){const A=Object.values(ATR).filter(z=>m.cid.includes(z.c)),ok=a.gostos.filter(g=>A.filter(z=>z.k.includes(g)).length>=2),no=a.gostos.filter(g=>!ok.includes(g)),nm=x=>x.map(g=>GOSTOS.find(z=>z[0]===g)[1].toLowerCase()).join(', ');ad('Gostos',ok.length===a.gostos.length?2:ok.length?1:0,ok.length?'tem '+nm(ok):'poucas opções do que gostam');if(no.length)ced.push('Poucas opções de '+nm(no))}
+  if(f0){const i=ord.indexOf(f0(c)),k=ord.length;ad('Prioridade: '+FOCOS.find(x=>x[0]===a.foco)[1].toLowerCase(),i<k/3?2:i<k*2/3?1:0,i===0?'o melhor da lista neste ponto':i<k/3?'entre os melhores neste ponto':i<k*2/3?'no meio da lista':'há opções melhores neste ponto')}
+  Object.assign(c,{K,falha,ced,pt:K.reduce((x,k)=>x+k.v,0),max:K.length*2})}
+ return C.sort((x,y)=>x.falha.length-y.falha.length||y.pt-x.pt||(y.igual-x.igual)||x.m.t-y.m.t)}
