@@ -8,7 +8,7 @@ HTML, CSS e JavaScript puros, sem instalação. Abra `index.html` no navegador o
 
 ## Privacidade
 
-O que vocês digitam fica só no navegador de cada aparelho. Nada é enviado para este repositório. Para levar o plano a outro aparelho, usem o backup em **Mais**.
+O que vocês digitam fica só no navegador de cada aparelho. Nada é enviado para este repositório. Para levar o plano a outro aparelho, usem a cópia de segurança em **Mais**.
 
 ## Limites
 
@@ -31,8 +31,8 @@ Cinco áreas: Início, Explorar, Minha viagem, Finanças e Mais.
 | `nucleo.js` | estado, gravação, desfazer, navegação e fotos |
 | `explorar.js` | boas-vindas, roteiros, questionário, comparador, cidades, passeios e votação |
 | `viagem.js` | início, minha viagem, mapa da Europa e montagem em 7 passos |
-| `financas.js` | resumo, orçamento, meta, movimentações e simulações |
-| `mais.js`, `exportar.js` | checklist, roteiros salvos, backup, PDF, CSV e partida |
+| `financas.js` | tela com três respostas, cada gasto, poupança, nosso dinheiro, gastar menos e ajustes |
+| `mais.js`, `exportar.js` | lista de tarefas, roteiros salvos, cópia de segurança, PDF, planilhas e partida |
 | `mapa.js`, `ruas.js`, `mapa-*.js` | mapa da Europa e ruas das cidades |
 
 Ao mudar um arquivo, aumente o `?v=` dele em `index.html`, para o navegador não usar a cópia antiga.

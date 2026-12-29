@@ -97,4 +97,7 @@ dialog .bx>h2:first-child{min-height:46px;display:flex;align-items:center}.acs:h
 .partida>p:first-child{font-weight:700;letter-spacing:.11em;text-transform:uppercase}
 .partida>button{width:100%;justify-content:center;min-height:46px}
 .partida>button.pri{margin-top:12px;min-height:52px}
-.partida>.txt{min-height:40px}
+.partida>.txt{min-height:46px}
+/* Abas cabem todas na tela, sem rolar para o lado */
+.abas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;overflow:visible}.abas button{padding:0 2px;font-size:clamp(14px,3.9vw,16px)}@media(min-width:900px){.abas{display:flex;gap:6px}.abas button{padding:0 14px}}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g2.an{grid-template-columns:56px 1fr 1fr;align-items:center;margin-top:8px}.an .inp{margin:0}h1.big{margin:2px 0}.larga{min-height:50px}.cat .cat{margin:0 0 6px 12px}

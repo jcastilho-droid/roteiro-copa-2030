@@ -82,7 +82,7 @@ function budget(ST,p,over){const s={...p.set,...over,fx:{...p.set.fx,...(over?.f
   add('transp','taxi','Táxi e aplicativos','EUR',num(s.taxi),'Valor total do casal');
   const bv={};for(const id in p.att){const a=!p.att[id].livre&&atrOf(ST,id);if(!a||!st.some(x=>x.c===a.c))continue;const cur=cityOf(ST,a.c).cur||'EUR';if(a.p)add('passeios','at-'+id,a.n,cur,PX*a.p*I,`2 × ${a.p} ${cur} em 2026, mais inflação`,a.c,a.f?'pesquisado':'estimativa');if(a.bv&&!bv[a.bv.g]){bv[a.bv.g]=1;add('passeios','bv-'+a.bv.g,'Transporte do bate-volta: '+(a.h>=6?a.n:a.bv.g[0].toUpperCase()+a.bv.g.slice(1)),'EUR',PX*2*a.bv.e/2*I,`2 pessoas × € ${a.bv.e} ida e volta`,a.c)}}
   p.games.forEach((g,i)=>add('jogos','g-'+g.id,`Jogo ${i+1}: ${g.t==='bra'?'Brasil':g.t==='sel'&&g.sel?g.sel:'qualquer seleção'}`,'EUR',num(g.q,2)*num(g.p),`${num(g.q,2)} ingressos × € ${num(g.p)}`,g.c));
-  add('outros','seg','Seguro viagem','EUR',PX*D*num(s.seg),`2 × ${D} dias × € ${s.seg}`);add('outros','chip','Internet e chip','EUR',PX*num(s.chip),'2 chips');
+  add('outros','seg','Seguro viagem','EUR',PX*D*num(s.seg),`2 × ${D} dias × € ${s.seg}`);add('outros','chip','Internet no celular','EUR',PX*num(s.chip),'um para cada');
   if(st.some(x=>!['lon','cas'].includes(x.c)))add('outros','etias','Autorização de entrada na Europa (ETIAS)','EUR',PX*num(s.etias),'2 × € 20. Ainda sem data para começar');
   if(st.some(x=>x.c==='lon'))add('outros','eta','Autorização do Reino Unido (ETA)','GBP',PX*20,'2 × £ 20','lon','pesquisado');
   add('outros','pass','Passaporte','BRL',num(s.pass),'Um passaporte novo, com folga para reajuste');
@@ -90,8 +90,8 @@ function budget(ST,p,over){const s={...p.set,...over,fx:{...p.set.fx,...(over?.f
   add('outros','lav','Lavanderia','EUR',Math.floor(N/7)*num(s.lav),`${Math.floor(N/7)} lavagem(ns)`);
  }
  let mg=0;for(const k in s.marg){const m=num(s.marg[k]);if(!m||!cats[k])continue;const L=cats[k].lines.filter(x=>x.tipo!=='pago'),b=L.reduce((a,x)=>a+x.b,0)*m/100,e=L.filter(x=>x.cur!=='BRL').reduce((a,x)=>a+x.b,0)*m/100;if(b){cats[k].lines.push({key:'mg-'+k,n:'Margem de segurança',cur:'BRL',amt:b,b,how:`${m}% sobre o que falta pagar`,tipo:'margem'});cats[k].t+=b;aberto+=b;ext+=e;mg+=b}}
- const io=ext*num(s.iof)/100;if(io){cats.outros.lines.push({key:'iof',n:'IOF e spread do câmbio',cur:'BRL',amt:io,b:io,how:`${s.iof}% sobre ${Math.round(ext)} reais em moeda estrangeira ainda não pagos`,tipo:'imposto'});cats.outros.t+=io}
- const re=(aberto+io)*num(s.res)/100;if(re){cats.outros.lines.push({key:'res',n:'Reserva para emergências',cur:'BRL',amt:re,b:re,how:`${s.res}% sobre o que ainda falta pagar`,tipo:'reserva'});cats.outros.t+=re}
+ const io=ext*num(s.iof)/100;if(io){cats.outros.lines.push({key:'iof',n:'Taxas para comprar euros',cur:'BRL',amt:io,b:io,how:`${s.iof}% sobre ${Math.round(ext)} reais em moeda estrangeira ainda não pagos`,tipo:'imposto'});cats.outros.t+=io}
+ const re=(aberto+io)*num(s.res)/100;if(re){cats.outros.lines.push({key:'res',n:'Folga para imprevistos',cur:'BRL',amt:re,b:re,how:`${s.res}% sobre o que ainda falta pagar`,tipo:'reserva'});cats.outros.t+=re}
  const list=Object.values(cats),total=list.reduce((a,c)=>a+c.t,0);return{cats:list,total,pago,aberto:total-pago,ext,eur:s.fx.EUR?ext/s.fx.EUR:0,a:total*num(s.split,50)/100,b:total*(1-num(s.split,50)/100)}}
 const CEN=[['Super econômico',{hot:.8,foodP:'eco',food:{c:3,a:9,j:8,l:1,b:1},lemb:40,metro:4,res:7}],['Econômico',{hot:1,foodP:'eco',food:{c:4,a:10,j:12,l:2,b:2},lemb:100,metro:5,res:10}],['Equilibrado',{hot:1.3,foodP:'equ',food:{c:6,a:14,j:18,l:4,b:4},lemb:120,metro:6,res:10}],['Confortável',{hot:1.7,foodP:'con',food:{c:9,a:20,j:30,l:6,b:7},lemb:200,metro:8,taxi:150,res:10}],['Desfavorável',{fx:{EUR:8,GBP:9.35,CZK:.325,HUF:.021},copa:60,inf:4,res:15,flyX:1.25}]];
 const cenOver=(p,o)=>{const x={...o};if(x.flyX){x.fly=p.set.fly*x.flyX;delete x.flyX}return x};

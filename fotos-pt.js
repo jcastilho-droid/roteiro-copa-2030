@@ -105,7 +105,7 @@ Object.assign(FOTOS, {
   },
   "pink": {
     "src": "assets/portugal/pink.webp",
-    "alt": "Pink Street",
+    "alt": "Rua Cor-de-Rosa",
     "autor": "Andrey Filippov 安德烈 from Moscow, Russia",
     "licenca": "CC BY 2.0",
     "licencaURL": "https://creativecommons.org/licenses/by/2.0/",

@@ -137,7 +137,7 @@ Object.assign(FOTOS, {
   },
   "guell": {
     "src": "assets/espanha/guell.webp",
-    "alt": "Park Güell",
+    "alt": "Parque Güell",
     "autor": "Canaan",
     "licenca": "CC BY-SA 4.0",
     "licencaURL": "https://creativecommons.org/licenses/by-sa/4.0/",
