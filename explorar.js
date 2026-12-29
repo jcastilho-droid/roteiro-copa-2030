@@ -36,8 +36,26 @@ const notaDe=ref=>{if(!ST.quiz?.feito)return null;const p=planoDe(ref),m=mets(re
 // ---- Boas-vindas
 const PORTAS=[['roteiros','Escolher um roteiro pronto','Explorem viagens organizadas e personalizem a que mais combina com vocês.','Ver roteiros','grade','bar'],['descobrir','Descobrir nossa viagem ideal','Respondam algumas perguntas e recebam sugestões personalizadas.','Começar','vara','par'],['zero','Montar do zero','Escolham livremente os países, cidades, noites e experiências.','Montar agora','plus','rom'],['orcar','Viajar pelo orçamento','Informem quanto pretendem gastar e descubram quais viagens cabem nessa meta.','Informar o valor','wal','lis']];
 const portas=L=>`<div class="portas">${L.map(([k,t,d,a,i,c])=>`<button class="porta" ${k==='zero'?'data-a="zero"':`data-a="ir" data-x="explorar/${k}"`}><span class="ph">${fotoDe(['e-'+k],c)}<span class="pic">${ic(i)}</span></span><span class="pt"><b>${t}</b><span class="mut">${d}</span><span class="cta">${a}${ic('ir')}</span></span></button>`).join('')}</div>`;
-const boasVindas=()=>{const n=ST.planos.length;return`<section class="capa"><div class="ph">${fotoDe(['capa'],'lis')}</div><div class="cx"><h1>Vamos planejar nossa Copa de 2030?</h1><p>Escolham como querem começar a construir essa viagem.</p></div></section>${portas(PORTAS)}${n?`<section><p class="mut">${n===1?'Há um roteiro salvo':'Há '+n+' roteiros salvos'} neste aparelho, sem nenhum escolhido como viagem.</p><button style="margin-top:10px" data-a="ir" data-x="mais/salvos">Ver o que está salvo</button></section>`:''}<section><p class="mut sm">Já usavam este site em outro celular?</p><button class="txt" style="padding-left:0" data-a="ir" data-x="mais/backup">Importar um backup</button></section>`};
-ACT.zero=()=>{change(s=>{const p=newPlan('Nossa viagem personalizada','');p.pri.minD=0;p.pri.minG=0;p.et=1;if(s.quiz?.orc)p.teto=s.quiz.orc;s.planos.push(p);s.atual=p.id;if(!s.planos.some(x=>x.id===s.principal))s.principal=p.id});ir('montar/1')};
+const boasVindas=()=>`<section class="partida">
+ <p class="sm mut">Copa do Mundo 2030</p>
+ <h1>Por onde começamos?</h1>
+ <p class="mut">Escolham as cidades primeiro. Depois, decidam quanto tempo ficar e o que visitar.</p>
+ <button class="pri" data-a="zero">Montar do zero ${ic('plus')}</button>
+ ${temViagem()?'<button data-a="ir" data-x="inicio/resumo">Continuar minha viagem</button>':''}
+ ${ST.planos.length?'<button class="txt" data-a="ir" data-x="mais/salvos">Meus roteiros salvos</button>':''}
+ <button class="txt" data-a="ir" data-x="explorar/roteiros">Explorar roteiros prontos</button>
+</section>`;
+ACT.zero=()=>{
+ const vazio=ST.planos.find(x=>x.manual&&!x.stops.length&&x.et===1&&!Object.keys(x.att).length&&!x.games.length);
+ if(vazio){ST.atual=vazio.id;save();return ir('montar/1')}
+ if(ST.planos.length>=30)return toast('Limite de 30 roteiros. Revise os salvos antes de criar outro.',0);
+ change(s=>{
+  const p=newPlan('Novo roteiro','');
+  p.manual=true;p.teto=0;p.pri.minD=0;p.pri.minG=0;p.pri.bra=false;p.et=1;
+  s.planos.push(p);s.atual=p.id;if(!temViagem())s.principal=p.id
+ });
+ ir('montar/1')
+};
 // ---- Questionário
 const ANOS=()=>ST.quiz||{dias:15,orc:0,jogos:2,bra:'quer',paises:[],cid:[],est:1,ritmo:'e',gostos:[],foco:'',feito:false};
 const PAIS=()=>[...new Set(Object.values(CIDADES).filter(c=>!c.hide).map(c=>c.pais))];
@@ -141,7 +159,7 @@ document.addEventListener('change',e=>{const i=e.target.dataset?.cmp;if(i==null|
 // ---- Cidades
 function cidadeCard(k){const c=city(k),p=P(),i=p.stops.findIndex(s=>s.c===k),a=Object.values(ATR).filter(z=>z.c===k&&/i/.test(z.k)).slice(0,3).map(z=>z.n);return`<article><div class="ph"><button class="tt" style="height:100%" data-a="cidade" data-x="${k}" aria-label="Conhecer ${nm(k)}">${pic(k,k,c.n)}</button>${i>=0?`<span class="pos n">${i+1}</span>`:''}<button class="ic fav ${ST.favC.includes(k)?'y':''}" data-a="favc" data-x="${k}" aria-pressed="${ST.favC.includes(k)}" aria-label="Favoritar ${nm(k)}">${ic('heart')}</button></div><div class="sb"><h3>${nm(k)}</h3>${sede(c)}</div><p class="mut sm">${c.fl} ${esc(c.pais)}. ${pl(c.q,'noite sugerida','noites sugeridas')}, cerca de ${brl(custoDia(k))} por dia para o casal</p><p>${esc(c.d)}</p>${a.length?`<p class="sm mut">${a.join(', ')}</p>`:''}<div class="row" style="margin-top:auto"><button data-a="cidade" data-x="${k}">Conhecer</button><button class="${i<0?'blue':'txt'}" data-a="togc" data-x="${k}">${i<0?'Adicionar à viagem':'Tirar da viagem'}</button></div></article>`}
 ACT.favc=k=>change(s=>{const i=s.favC.indexOf(k);i<0?s.favC.push(k):s.favC.splice(i,1)});
-ACT.togc=async k=>{const p=P(),i=p.stops.findIndex(s=>s.c===k);if(i>=0){if(p.stops[i].lock&&!await ask('Cidade obrigatória',`${nm(k)} está marcada como obrigatória. Tirar mesmo assim?`,'Tirar'))return;change((s,p)=>{p.stops.splice(p.stops.findIndex(s=>s.c===k),1);p.games=p.games.filter(g=>g.c!==k)},city(k).n+' saiu da viagem')}else{if(p.stops.length>=20)return toast('Vinte cidades é o limite',0);change((s,p)=>{p.stops.push({c:k,n:city(k).q||3});seed(p,k)},city(k).n+' entrou na viagem, com sugestões de passeios')}};
+ACT.togc=async k=>{const p=P(),i=p.stops.findIndex(s=>s.c===k);if(i>=0){if(p.stops[i].lock&&!await ask('Cidade obrigatória',`${nm(k)} está marcada como obrigatória. Tirar mesmo assim?`,'Tirar'))return;change((s,p)=>{if(p.manual)for(const id of Object.keys(p.att))if(atr(id)?.c===k)delete p.att[id];p.stops.splice(p.stops.findIndex(s=>s.c===k),1);p.games=p.games.filter(g=>g.c!==k)},city(k).n+' saiu da viagem')}else{if(p.stops.length>=20)return toast('Vinte cidades é o limite',0);change((s,p)=>{p.stops.push({c:k,n:city(k).q||3});if(!p.manual)seed(p,k)},city(k).n+(p.manual?' entrou na viagem':' entrou na viagem, com sugestões de passeios'))}};
 ACT.cidade=k=>{CV=null;sheet(()=>{const c=city(k),p=P(),i=p.stops.findIndex(s=>s.c===k),A=[...Object.values(ATR),...Object.values(ST.atracoes)].filter(a=>a.c===k);return`<button class="ph cv" data-a="foto" data-x="${k}" aria-label="Ampliar">${pic(k,k,c.n)}</button><div class="bx"><div class="sb"><h2>${nm(k)}</h2>${sede(c)}</div><p>${esc(c.d)}</p><div class="st"><span><b>${c.q}</b>noites ideais</span><span><b>${brl(custoDia(k))}</b>por dia, casal</span>${c.T?`<span><b>${c.T[0]}° / ${c.T[1]}°</b>média de início do verão</span>`:''}</div><p style="margin-top:14px"><b>Onde ficar:</b> ${esc(c.b)}<br><b>Comer barato:</b> ${esc(c.come)}</p>
  <div class="row" style="margin:14px 0"><button class="${i<0?'pri':''}" data-a="togc" data-x="${k}">${i<0?'Adicionar à viagem':'Tirar da viagem'}</button>${i>=0?`<button data-a="lockc" data-x="${k}">${ic('lock')}${p.stops[i].lock?'Obrigatória':'Tornar obrigatória'}</button>`:''}${k in ST.cidades?`<button class="txt" data-a="delcidade" data-x="${k}">Excluir cidade</button>`:''}</div>${prefHTML('c-'+k)}${fotoBtn(k)}
  ${cidadeMapa(k)}<h3 style="margin-top:20px">Passeios</h3>${A.map(atrLi).join('')||'<p class="mut">Nenhum passeio cadastrado. Adicionem os de vocês na aba Passeios.</p>'}</div>`})};

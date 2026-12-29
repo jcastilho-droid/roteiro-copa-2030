@@ -92,3 +92,9 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(680px,
 dialog .bx>h2:first-child{min-height:46px;display:flex;align-items:center}.acs:has(.txt) button,.acs button:nth-child(2):last-child{grid-column:1/-1}summary>.tag{margin-left:auto;flex:none}
 @media(max-width:360px){.ga .ph{aspect-ratio:16/9}.seg button{font-size:13.5px;padding:0 3px}.duo>div{padding:10px}.st{font-size:14px}}
 #toast{pointer-events:none}#toast button{pointer-events:auto}
+#app .partida{max-width:540px;margin:clamp(24px,10vh,100px) auto;text-align:center;padding:clamp(20px,5vw,48px);display:grid;gap:14px}
+.partida h1{font-size:clamp(30px,5vw,42px);line-height:1.08;margin:0}
+.partida>p:first-child{font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.partida>button{width:100%;justify-content:center;min-height:46px}
+.partida>button.pri{margin-top:12px;min-height:52px}
+.partida>.txt{min-height:40px}
