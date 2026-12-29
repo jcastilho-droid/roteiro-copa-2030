@@ -30,6 +30,7 @@ Cinco áreas: Início, Explorar, Minha viagem, Finanças e Mais.
 | `calculo.js` | programação dos dias, orçamento, poupança e recomendações, sem interface |
 | `nucleo.js` | estado, gravação, desfazer, navegação e fotos |
 | `explorar.js` | boas-vindas, roteiros, questionário, comparador, cidades, passeios e votação |
+| `porque.js` | por que cada passeio cobra, como ver sem pagar e dias grátis |
 | `viagem.js` | início, minha viagem, mapa da Europa e montagem em 7 passos |
 | `financas.js` | tela com três respostas, cada gasto, poupança, nosso dinheiro, gastar menos e ajustes |
 | `mais.js`, `exportar.js` | lista de tarefas, roteiros salvos, cópia de segurança, PDF, planilhas e partida |

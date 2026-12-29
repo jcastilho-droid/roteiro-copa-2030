@@ -196,7 +196,7 @@ rom:`coliseu|Coliseu|iha|Vale também para o Fórum|1.5|18|px|m||1|41.8902,12.49
 forum|Fórum Romano e Palatino|ih|Incluído no ingresso do Coliseu|2|0||m|||41.8925,12.4853|colosseo.it|1
 vaticano|Museus do Vaticano|im|Capela Sistina, com reserva|3|25|va|m|0|1|41.9065,12.4536|museivaticani.va|
 pedro|Basílica de São Pedro|iha|Entrada grátis, com fila|1.2|0||t|||41.9022,12.4539|basilicasanpietro.va|1
-trevi|Fontana di Trevi|ir|Vá cedo ou bem tarde|0.4|0||n|||41.9009,12.4833||1
+trevi|Fontana di Trevi|ir|Da praça é grátis. Vá cedo ou bem tarde|0.4|0||n|||41.9009,12.4833||1
 panteao|Panteão|ih|A cúpula de dois mil anos|0.7|5||t||1|41.8986,12.4769||
 navona|Piazza Navona|ar|Fontes de Bernini|0.6|0||n|||41.8992,12.4731||
 espanha|Praça de Espanha|k|A escadaria mais famosa|0.5|0||t|||41.9058,12.4823||
