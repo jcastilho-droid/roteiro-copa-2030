@@ -60,17 +60,23 @@ function schedule(ST,p){const days=baseDays(ST,p).map(d=>({...d,items:[],used:0}
   for(const q of L)if(q.a.off.includes(d.date.getDay()))av.push({d:d.i,x:q.a.n+' não abre neste dia'})}
  return{days,fora,av}}
 // Orçamento: linhas com moeda original. IOF e reserva entram uma vez só, no fim.
-function budget(ST,p,over){const s={...p.set,...over,fx:{...p.set.fx,...(over?.fx||{})}},cats=Object.fromEntries(Object.keys(CAT).map(k=>[k,{k,n:CAT[k],lines:[],t:0}])),st=p.stops,N=nights(p),D=totalDays(p),I=infl(s);
- let ext=0,aberto=0,pago=0,eur=0;const PX=2;
- const add=(k,key,n,cur,amt,how,c,tipo='estimativa')=>{const o=p.ov?.[key];let r=cur==='BRL'?1:num(s.fx[cur],0),v=num(amt),pg=false;
-  if(o?.pago!=null){v=num(o.pago);cur='BRL';r=1;pg=true;tipo='pago'}else if(o?.v!=null&&o.v!==''){v=num(o.v);tipo='personalizado'}
-  const b=Math.round(v*r*100)/100;if(!b&&!pg&&!o)return;cats[k].lines.push({key,n,cur,amt:v,b,how,c,tipo});cats[k].t+=b;if(pg)pago+=b;else{aberto+=b;if(cur!=='BRL'){ext+=b;if(s.fx.EUR)eur+=b/s.fx.EUR}}};
+function budget(ST,p,over,includeZero=false){const s={...p.set,...over,fx:{...p.set.fx,...(over?.fx||{})}},cats=Object.fromEntries(Object.keys(CAT).map(k=>[k,{k,n:CAT[k],lines:[],t:0}])),st=p.stops,N=nights(p),D=totalDays(p),I=infl(s);
+ let ext=0,aberto=0,pago=0;const PX=2;
+ const add=(k,key,n,cur,amt,how,c,tipo='estimativa')=>{
+  const o=p.ov?.[key],foreign=cur!=='BRL',originalCur=cur;let r=foreign?num(s.fx[cur],0):1,v=num(amt),pg=false;
+  if(o?.pago!=null){v=num(o.pago);cur='BRL';r=1;pg=true;tipo='pago';how='Pagamento anotado em reais'}
+  else if(o?.brl!=null&&o.brl!==''){v=num(o.brl);cur='BRL';r=1;tipo='personalizado';how='Total em reais informado por vocês, para o casal'}
+  else if(o?.v!=null&&o.v!==''){v=num(o.v);tipo='personalizado';how='Valor personalizado da versão anterior: '+v.toLocaleString('pt-BR')+' '+originalCur+' para o casal'}
+  const b=Math.round(v*r*100)/100;if(!includeZero&&!b&&!pg&&!o)return;
+  cats[k].lines.push({key,n,cur,originalCur,foreign:foreign&&!pg,amt:v,b,how,c,tipo});cats[k].t+=b;
+  if(pg)pago+=b;else{aberto+=b;if(foreign)ext+=b}
+ };
  if(N){const a=cityOf(ST,st[0].c),z=cityOf(ST,st.at(-1).c);
   add('voo','voo','Ida e volta, 2 pessoas','BRL',Math.max(0,PX*num(s.fly)-num(s.miles)),`2 × ${num(s.fly)}`+(num(s.miles)?` menos ${num(s.miles)} em milhas`:''));
   add('voo','voo-x','Conexão extra','BRL',PX*(num(a.x)+num(z.x)),'Quando a viagem começa ou termina em cidade sem voo direto frequente');
   add('voo','bag','Bagagem despachada','BRL',PX*num(s.bag),'2 × valor por pessoa');
-  st.forEach((x,i)=>{const C=cityOf(ST,x.c),h=x.hotel||{},cup=C.sede?1+num(s.copa)/100:1,di=h.diaria?num(h.diaria):C.h*num(s.hot,1)*I*cup;
-   add('hotel','h-'+x.c,C.n,'EUR',di*x.n,h.diaria?`${x.n} noites × € ${num(h.diaria)} informados por vocês`:`${x.n} noites × € ${di.toFixed(0)} por quarto (base 2026 de € ${C.h}`+(num(s.hot,1)!==1?` × ${s.hot} de conforto`:'')+`, inflação`+(C.sede?` e ${s.copa}% de Copa`:'')+')',x.c,h.diaria?'personalizado':'estimativa');
+  st.forEach((x,i)=>{const C=cityOf(ST,x.c),h=x.hotel||{},cup=C.sede?1+num(s.copa)/100:1,di=h.diaria!=null&&h.diaria!==''?num(h.diaria):C.h*num(s.hot,1)*I*cup;
+   add('hotel','h-'+x.c,C.n,'EUR',di*x.n,h.diaria!=null&&h.diaria!==''?`${x.n} noites × € ${num(h.diaria)} informados por vocês`:`${x.n} noites × € ${di.toFixed(0)} por quarto (base 2026 de € ${C.h}`+(num(s.hot,1)!==1?` × ${s.hot} de conforto`:'')+`, inflação`+(C.sede?` e ${s.copa}% de Copa`:'')+')',x.c,h.diaria!=null&&h.diaria!==''?'personalizado':'estimativa');
    add('outros','tx-'+x.c,'Taxa turística em '+C.n,'EUR',PX*x.n*num(C.tx),`2 pessoas × ${x.n} noites × € ${C.tx}`,x.c);
    if(i){const L=legOf(ST,p,st[i-1].c,x.c);add('transp','t-'+st[i-1].c+'-'+x.c,`${L.m}: ${cityOf(ST,st[i-1].c).n} a ${C.n}`,'EUR',PX*L.e*I,`2 × € ${(L.e*I).toFixed(0)}, já com inflação`,x.c)}
   });
@@ -80,7 +86,7 @@ function budget(ST,p,over){const s={...p.set,...over,fx:{...p.set.fx,...(over?.f
   add('transp','est','Ida aos estádios','EUR',PX*p.games.length*num(s.jogoT)*I,`2 × ${p.games.length} jogos`);
   add('transp','lug','Bagagem em voos internos','EUR',PX*num(s.lug),'2 × valor por pessoa');
   add('transp','taxi','Táxi e aplicativos','EUR',num(s.taxi),'Valor total do casal');
-  const bv={};for(const id in p.att){const a=!p.att[id].livre&&atrOf(ST,id);if(!a||!st.some(x=>x.c===a.c))continue;const cur=cityOf(ST,a.c).cur||'EUR';if(a.p)add('passeios','at-'+id,a.n,cur,PX*a.p*I,`2 × ${a.p} ${cur} em 2026, mais inflação`,a.c,a.f?'pesquisado':'estimativa');if(a.bv&&!bv[a.bv.g]){bv[a.bv.g]=1;add('passeios','bv-'+a.bv.g,'Transporte do bate-volta: '+(a.h>=6?a.n:a.bv.g[0].toUpperCase()+a.bv.g.slice(1)),'EUR',PX*2*a.bv.e/2*I,`2 pessoas × € ${a.bv.e} ida e volta`,a.c)}}
+  const bv={};for(const id in p.att){const a=!p.att[id].livre&&atrOf(ST,id);if(!a||!st.some(x=>x.c===a.c))continue;const cur=cityOf(ST,a.c).cur||'EUR';if(a.p||p.ov?.['at-'+id]||includeZero)add('passeios','at-'+id,a.n,cur,PX*a.p*I,`2 × ${a.p} ${cur} em 2026, mais inflação`,a.c,a.f?'pesquisado':'estimativa');if(a.bv&&!bv[a.bv.g]){bv[a.bv.g]=1;add('passeios','bv-'+a.bv.g,'Transporte do bate-volta: '+(a.h>=6?a.n:a.bv.g[0].toUpperCase()+a.bv.g.slice(1)),'EUR',PX*2*a.bv.e/2*I,`2 pessoas × € ${a.bv.e} ida e volta`,a.c)}}
   p.games.forEach((g,i)=>add('jogos','g-'+g.id,`Jogo ${i+1}: ${g.t==='bra'?'Brasil':g.t==='sel'&&g.sel?g.sel:'qualquer seleção'}`,'EUR',num(g.q,2)*num(g.p),`${num(g.q,2)} ingressos × € ${num(g.p)}`,g.c));
   add('outros','seg','Seguro viagem','EUR',PX*D*num(s.seg),`2 × ${D} dias × € ${s.seg}`);add('outros','chip','Internet no celular','EUR',PX*num(s.chip),'um para cada');
   if(st.some(x=>!['lon','cas'].includes(x.c)))add('outros','etias','Autorização de entrada na Europa (ETIAS)','EUR',PX*num(s.etias),'2 × € 20. Ainda sem data para começar');
@@ -89,10 +95,26 @@ function budget(ST,p,over){const s={...p.set,...over,fx:{...p.set.fx,...(over?.f
   add('outros','lemb','Lembranças','EUR',PX*num(s.lemb),'2 × valor por pessoa');add('outros','comp','Compras','EUR',num(s.compras),'Valor total do casal');
   add('outros','lav','Lavanderia','EUR',Math.floor(N/7)*num(s.lav),`${Math.floor(N/7)} lavagem(ns)`);
  }
- let mg=0;for(const k in s.marg){const m=num(s.marg[k]);if(!m||!cats[k])continue;const L=cats[k].lines.filter(x=>x.tipo!=='pago'),b=L.reduce((a,x)=>a+x.b,0)*m/100,e=L.filter(x=>x.cur!=='BRL').reduce((a,x)=>a+x.b,0)*m/100;if(b){cats[k].lines.push({key:'mg-'+k,n:'Margem de segurança',cur:'BRL',amt:b,b,how:`${m}% sobre o que falta pagar`,tipo:'margem'});cats[k].t+=b;aberto+=b;ext+=e;mg+=b}}
- const io=ext*num(s.iof)/100;if(io){cats.outros.lines.push({key:'iof',n:'Taxas para comprar euros',cur:'BRL',amt:io,b:io,how:`${s.iof}% sobre ${Math.round(ext)} reais em moeda estrangeira ainda não pagos`,tipo:'imposto'});cats.outros.t+=io}
- const re=(aberto+io)*num(s.res)/100;if(re){cats.outros.lines.push({key:'res',n:'Folga para imprevistos',cur:'BRL',amt:re,b:re,how:`${s.res}% sobre o que ainda falta pagar`,tipo:'reserva'});cats.outros.t+=re}
- const list=Object.values(cats),total=list.reduce((a,c)=>a+c.t,0);return{cats:list,total,pago,aberto:total-pago,ext,eur:s.fx.EUR?ext/s.fx.EUR:0,a:total*num(s.split,50)/100,b:total*(1-num(s.split,50)/100)}}
+ // Pagamentos reais não desaparecem ao retirar uma cidade, passeio ou jogo.
+ const ativos=new Set(Object.values(cats).flatMap(c=>c.lines.map(l=>l.key)));
+ for(const [key,o] of Object.entries(p.ov||{}))if(o?.pago!=null&&!ativos.has(key)){
+  const n=o.n||'Pagamento'+(key.startsWith('at-')&&atrOf(ST,key.slice(3))?' de '+atrOf(ST,key.slice(3)).n:' de item fora do roteiro');
+  add('outros',key,n,'BRL',0,'Pagamento já realizado, fora do roteiro atual');
+ }
+ let mg=0;for(const k in s.marg){const m=num(s.marg[k]);if(!m||!cats[k])continue;const L=cats[k].lines.filter(x=>x.tipo!=='pago'),b=Math.round(L.reduce((a,x)=>a+x.b,0)*m)/100,e=L.filter(x=>x.foreign).reduce((a,x)=>a+x.b,0)*m/100;if(b){cats[k].lines.push({key:'mg-'+k,n:'Margem de segurança',cur:'BRL',amt:b,b,how:`${m}% sobre o que falta pagar`,tipo:'margem'});cats[k].t+=b;aberto+=b;ext+=e;mg+=b}}
+ const io=Math.round(ext*num(s.iof))/100;if(io){cats.outros.lines.push({key:'iof',n:'Taxas para comprar moeda',cur:'BRL',amt:io,b:io,how:`${s.iof}% sobre ${Math.round(ext)} reais em moeda estrangeira ainda não pagos`,tipo:'imposto'});cats.outros.t+=io}
+ const re=Math.round((aberto+io)*num(s.res))/100;if(re){cats.outros.lines.push({key:'res',n:'Folga para imprevistos',cur:'BRL',amt:re,b:re,how:`${s.res}% sobre o que ainda falta pagar`,tipo:'reserva'});cats.outros.t+=re}
+ const list=Object.values(cats),total=Math.round(list.reduce((a,c)=>a+c.t,0)*100)/100;return{cats:list,total,pago,aberto:total-pago,ext,eur:s.fx.EUR?ext/s.fx.EUR:0,a:total*Math.min(100,num(s.split,50))/100,b:total*(1-Math.min(100,num(s.split,50))/100)}}
+// Valores antigos (v) guardavam a moeda original; brl é sempre um total fixo em reais.
+function clearEstimate(p,key){const o=p.ov?.[key];if(!o)return;if(o.pago!=null){delete o.v;delete o.brl}else delete p.ov[key]}
+function priceKeys(p,path){
+ const L=path.split('.'),k=L[2],map={fly:['voo'],miles:['voo'],bag:['bag'],metro:['metro'],trans:['aero'],jogoT:['est'],lug:['lug'],taxi:['taxi'],seg:['seg'],chip:['chip'],etias:['etias'],pass:['pass'],lemb:['lemb'],compras:['comp'],lav:['lav']};
+ if(L[0]!=='p')return[];
+ if(L[1]==='set'){if(k==='food')return['f-'+L[3]];if(k==='hot')return p.stops.map(x=>'h-'+x.c);return map[k]||[]}
+ if(L[1]==='stops'&&L[3]==='hotel'&&L[4]==='diaria'&&p.stops[+L[2]])return['h-'+p.stops[+L[2]].c];
+ if(L[1]==='games'&&['p','q'].includes(L[3]))return['g-'+(L[2].startsWith('#')?L[2].slice(1):p.games[+L[2]]?.id)];
+ return[]
+}
 const CEN=[['Super econômico',{hot:.8,foodP:'eco',food:{c:3,a:9,j:8,l:1,b:1},lemb:40,metro:4,res:7}],['Econômico',{hot:1,foodP:'eco',food:{c:4,a:10,j:12,l:2,b:2},lemb:100,metro:5,res:10}],['Equilibrado',{hot:1.3,foodP:'equ',food:{c:6,a:14,j:18,l:4,b:4},lemb:120,metro:6,res:10}],['Confortável',{hot:1.7,foodP:'con',food:{c:9,a:20,j:30,l:6,b:7},lemb:200,metro:8,taxi:150,res:10}],['Desfavorável',{fx:{EUR:8,GBP:9.35,CZK:.325,HUF:.021},copa:60,inf:4,res:15,flyX:1.25}]];
 const cenOver=(p,o)=>{const x={...o};if(x.flyX){x.fly=p.set.fly*x.flyX;delete x.flyX}return x};
 // Otimização
@@ -114,7 +136,7 @@ function suggest(ST,p){const base=budget(ST,p).total,out=[],had=new Set(viola(ST
  if(p.set.foodP!=='eco')tr('Usar o perfil econômico de comida','Médio: mais mercado e menu do dia',q=>{q.set.foodP='eco';const{n,...f}=FOOD.eco;q.set.food=f});else if(num(p.set.food.j)>8)tr('Trocar metade dos jantares por mercado','Pequeno: jantar simples dia sim, dia não',q=>{q.set.food.j=8});
  const pg=Object.keys(p.att).map(id=>atrOf(ST,id)).filter(a=>a&&a.p&&!p.att[a.id].lock).map(a=>({a,b:2*a.p*num(p.set.fx[cityOf(ST,a.c).cur||'EUR'])})).sort((x,y)=>(nivel(ST,x.a.id)?.v??1)-(nivel(ST,y.a.id)?.v??1)||y.b-x.b)[0];
  if(pg){const fr=Object.values(ATR).filter(x=>x.c===pg.a.c&&!x.p&&!p.att[x.id]&&!x.bv).sort((x,y)=>(nivel(ST,y.id)?.v??1)-(nivel(ST,x.id)?.v??1)||y.s-x.s)[0];tr(fr?`Trocar ${pg.a.n} por ${fr.n}, grátis`:`Tirar ${pg.a.n}`,'Pequeno: um passeio pago a menos',q=>{delete q.att[pg.a.id];if(fr)q.att[fr.id]={}})}
- if(num(p.set.lemb)>40)tr('Reduzir as lembranças','Pequeno',q=>{q.set.lemb=40});
+ if(!p.ov.lemb&&num(p.set.lemb)>40)tr('Reduzir as lembranças','Pequeno',q=>{q.set.lemb=40});
  const ch=p.stops.slice(1).map((x,i)=>({a:p.stops[i].c,b:x.c,o:legOpts(ST,p.stops[i].c,x.c),w:legOf(ST,p,p.stops[i].c,x.c)})).map(x=>({...x,m:[...x.o].sort((a,b)=>a.e-b.e)[0]})).filter(x=>x.m.e<x.w.e-10&&x.m.porta<x.w.porta+4)[0];
  if(ch)tr(`Ir de ${ch.m.m.toLowerCase()} de ${cityOf(ST,ch.a).n} a ${cityOf(ST,ch.b).n}`,`Trajeto de ${htx(ch.m.porta)}, porta a porta, em vez de ${htx(ch.w.porta)}`,q=>{q.trechos={...q.trechos,[ch.a+'-'+ch.b]:ch.m.m}});
  const gx=p.games.find(g=>g.t!=='bra'&&num(g.p)>130&&!g.lock);if(gx)tr('Buscar categoria mais barata no jogo sem o Brasil','Pequeno: lugar mais distante do campo',q=>{const g=q.games.find(z=>z.id===gx.id);g.p=130;g.cat='3'});
@@ -124,24 +146,50 @@ function suggest(ST,p){const base=budget(ST,p).total,out=[],had=new Set(viola(ST
 // Dinheiro guardado
 const APORTE=['aporte','extra','decimo','plr','bonus'];
 // Resultado separa: destinado (tudo que guardaram), avulso (gasto em viagem que não vale mais) e util (o que serve para esta viagem)
-function finance(ST,p,B){const f=ST.fin,ini=/^\d{4}-\d\d$/.test(f.ini)?f.ini:'2027-01',fim=p.start.slice(0,7),hoje=iso(new Date()).slice(0,7),r=num(f.rend)/100,meta=f.meta?num(f.meta):B.total;
- const lim=/^\d{4}-\d\d$/.test(f.prazo||'')&&f.prazo>=ini&&f.prazo<fim?f.prazo:fim,M=[];let[y,m]=ini.split('-').map(Number);while(M.length<120){const k=y+'-'+String(m).padStart(2,'0');if(k>fim)break;M.push(k);if(++m>12){m=1;y++}}
- const mv=ST.fin.mov||[],pg=Object.entries(p.ov||{}).filter(([,o])=>o.pago!=null).map(([key,o])=>({key,v:num(o.pago),q:o.q??2,d:(o.d||hoje).slice(0,7)})),av=(f.avulso||[]).map(o=>({av:1,v:num(o.v),q:o.q??2,d:(o.d||hoje).slice(0,7)}));pg.push(...av);
- const cx=ST.cambio||[],cxv=c=>num(c.q)*num(c.r)*(1+num(c.i)/100)+num(c.t);
- const inM=(x,k,i)=>x===k||(i===0&&x<k)||(k===M.at(-1)&&x>k),pay=[['voo','2029-10'],['jogos','2030-01']];
- let sal=0,dest=0,plan=0,rows=[],projS=0,proj=0;const falta=Object.fromEntries(B.cats.map(c=>[c.k,c.lines.filter(l=>l.tipo!=='pago').reduce((a,l)=>a+l.b,0)]));
- M.forEach((k,i)=>{const ano=k.slice(0,4),ap=[0,1].map(q=>num(f.plano?.[ano]?.[q])+(k.endsWith('-12')?num(f.decimo?.[q]):0)),re=[0,1].map(q=>mv.filter(z=>z.q===q&&APORTE.includes(z.t)&&inM(z.d.slice(0,7),k,i)).reduce((a,z)=>a+num(z.v),0));
-  const ren=mv.filter(z=>z.t==='rend'&&inM(z.d.slice(0,7),k,i)).reduce((a,z)=>a+num(z.v),0),sq=mv.filter(z=>z.t==='saque'&&inM(z.d.slice(0,7),k,i)).reduce((a,z)=>a+num(z.v),0),dp=pg.filter(z=>inM(z.d,k,i)).reduce((a,z)=>a+z.v,0),eu=cx.filter(z=>inM((z.d||hoje).slice(0,7),k,i)).reduce((a,z)=>a+cxv(z),0);
-  const da=av.filter(z=>inM(z.d,k,i)).reduce((a,z)=>a+z.v,0);sal+=re[0]+re[1]+ren-sq-dp-eu;dest+=re[0]+re[1]+ren-sq-da;plan=plan*(1+r)+ap[0]+ap[1];
-  // Dinheiro de antes do plano soma ao aporte do mês, não o substitui
-  const reM=mv.filter(z=>APORTE.includes(z.t)&&z.d.slice(0,7)===k).reduce((a,z)=>a+num(z.v),0),ant=re[0]+re[1]-reM,fut=k>=hoje,has=reM>0;if(!fut||k<hoje){proj=dest;projS=sal}else{const j=i?0:dp+eu;proj+=ant;projS+=ant-j;const e=Math.max(0,projS)*r,a=has?reM:ap[0]+ap[1];proj+=a+(has?ren||e:e)-sq;projS+=a+(has?ren||e:e)-sq-dp-eu+j;for(const[c,q]of pay)if(k===q)projS-=falta[c]||0}
-  rows.push({k,ap,re,ren,dp,sal,dest,plan,proj,projS,fut,st:k>hoje?'Futuro':re[0]+re[1]>=ap[0]+ap[1]?'Em dia':k===hoje?'Este mês':re[0]+re[1]>0?'Parcial':'Atrasado'})});
- const tot=q=>mv.filter(z=>z.q===q&&APORTE.includes(z.t)).reduce((a,z)=>a+num(z.v),0)-mv.filter(z=>z.q===q&&z.t==='saque').reduce((a,z)=>a+num(z.v),0);
- const rend=mv.filter(z=>z.t==='rend').reduce((a,z)=>a+num(z.v),0),gu=[tot(0),tot(1)],destinado=gu[0]+gu[1]+rend,pago=pg.reduce((a,z)=>a+z.v,0),euros=cx.reduce((a,z)=>a+cxv(z),0),disp=destinado-pago-euros;
- const avulso=av.reduce((a,z)=>a+z.v,0),util=destinado-avulso,MR=M.filter(k=>k>=hoje&&k<=lim),n=MR.length,fal=Math.max(0,meta-util),// Mesma projeção da tabela: o que já foi pago, ou será em out/2029 e jan/2030, deixa de render
- chega=a=>{let T=util,S=disp;for(const k of MR){const e=Math.max(0,S)*r;T+=a+e;S+=a+e;for(const[c,q]of pay)if(k===q)S-=falta[c]||0}return T},acha=()=>{if(chega(0)>=meta)return 0;let lo=0,hi=fal/n;for(let i=0;i<50;i++){const m=(lo+hi)/2;chega(m)<meta?lo=m:hi=m}return hi},mensal=!n?fal:r?acha():fal/n,mensal0=n?fal/n:fal,aportes=mensal*Math.max(1,n),rendEst=Math.max(0,meta-util-aportes);
- const fimP=rows.find(x=>x.k===lim)?.proj??util,ating=rows.find(x=>x.proj>=meta)?.k||null;const pq=[0,1].map(q=>pg.filter(z=>z.q===q).reduce((a,z)=>a+z.v,0)),ac=mv.filter(z=>z.t==='acerto');const dif=(pq[0]-pq[1])/2-ac.filter(z=>z.q===1).reduce((a,z)=>a+num(z.v),0)+ac.filter(z=>z.q===0).reduce((a,z)=>a+num(z.v),0);
- return{rows,meta,destinado,pago,euros,disp,gu,rend,falta:fal,pct:meta?Math.min(100,Math.max(0,util)/meta*100):0,meses:n,util,avulso,lim,de:MR[0]||null,mensal0,aportes,rendEst,r,mensal,fimP,ating,dif,minS:Math.min(0,...rows.filter(x=>x.fut).map(x=>x.projS))}}
+function finance(ST,p,B,today=iso(new Date())){
+ const f=ST.fin,validMonth=k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k||''),ini=validMonth(f.ini)?f.ini:'2027-01',fim=p.start.slice(0,7),hoje=today.slice(0,7),r=num(f.rend)/100,meta=f.meta!==''&&f.meta!=null?num(f.meta):B.total;
+ const lim=validMonth(f.prazo)&&f.prazo>=ini&&f.prazo<fim?f.prazo:fim,M=[];let[y,m]=ini.split('-').map(Number);
+ while(M.length<120){const k=y+'-'+String(m).padStart(2,'0');if(k>fim)break;M.push(k);if(++m>12){m=1;y++}}
+ const mv=ST.fin.mov||[],pg=Object.entries(p.ov||{}).filter(([,o])=>o?.pago!=null).map(([key,o])=>({key,v:num(o.pago),q:o.q??2,d:o.d||today})),av=(f.avulso||[]).map(o=>({av:1,v:num(o.v),q:o.q??2,d:o.d||today}));
+ pg.push(...av);
+ const cx=ST.cambio||[],cxv=c=>num(c.q)*num(c.r)*(1+num(c.i)/100)+num(c.t),sum=(L,fn=z=>num(z.v))=>L.reduce((a,z)=>a+fn(z),0),actual=L=>L.filter(z=>(z.d||today)<=today);
+ const am=actual(mv),apg=actual(pg),acx=actual(cx),gu=[0,1].map(q=>sum(am.filter(z=>z.q===q&&APORTE.includes(z.t)))-sum(am.filter(z=>z.q===q&&z.t==='saque')));
+ const rend=sum(am.filter(z=>z.t==='rend')),destinado=gu[0]+gu[1]+rend,pago=sum(apg),euros=sum(acx,cxv),avulso=sum(apg.filter(z=>z.av)),util=destinado-avulso,disp=destinado-pago-euros;
+ const MR=M.filter(k=>k>=hoje&&k<=lim),future=M.filter(k=>k>=hoje),n=MR.length,fal=Math.max(0,meta-util);
+ const lack=Object.fromEntries(B.cats.map(c=>[c.k,sum(c.lines.filter(l=>l.tipo!=='pago'),l=>l.b)]));
+ const pay=[['voo','2029-10'],['jogos','2030-01']].map(([c,k])=>[c,k<future[0]?future[0]:k>fim?fim:k]);
+ const at=(L,k)=>L.filter(z=>(z.d||today).slice(0,7)===k),byMonth=(L,k,i)=>L.filter(z=>{const d=(z.d||today).slice(0,7);return d===k||i===0&&d<k});
+ const planned=k=>[0,1].map(q=>num(f.plano?.[k.slice(0,4)]?.[q])+(k.endsWith('-12')?num(f.decimo?.[q]):0));
+ const byK=Object.fromEntries(future.map(k=>[k,{had:at(am,k),pending:at(mv.filter(z=>z.d>today),k),avp:sum(at(pg.filter(z=>z.d>today&&z.av),k)),payments:sum(at(pg.filter(z=>z.d>today),k)),fx:sum(at(cx.filter(z=>(z.d||today)>today),k),cxv)}]));
+ // Realizado até hoje + previsão da parcela mensal ainda não depositada. Extras não substituem o aporte regular.
+ function step(S,T,k,constant=null,rate=r){
+  const {had,pending,avp,payments,fx}=byK[k],all=[...had,...pending];
+  const dep=[0,1].reduce((acc,q)=>{
+   const regular=sum(all.filter(z=>z.q===q&&z.t==='aporte')),thirteenth=sum(all.filter(z=>z.q===q&&z.t==='decimo'));
+   const plannedRegular=constant==null?num(f.plano?.[k.slice(0,4)]?.[q]):constant/2;
+   const planned13=constant==null&&k.endsWith('-12')?num(f.decimo?.[q]):0;
+   return acc+Math.max(0,plannedRegular-regular)+Math.max(0,planned13-thirteenth);
+  },0);
+  const extra=sum(pending.filter(z=>APORTE.includes(z.t))),withdraw=sum(pending.filter(z=>z.t==='saque')),realRend=sum(pending.filter(z=>z.t==='rend'));
+  const i=had.some(z=>z.t==='rend')||realRend?realRend:Math.max(0,S)*rate;
+  T+=dep+extra+i-withdraw-avp;S+=dep+extra+i-withdraw-payments-fx;
+  for(const[c,q]of pay)if(k===q)S-=lack[c]||0;
+  return{S,T,dep,i}
+ }
+ const forecast=(constant,rate=r)=>{let S=disp,T=util,A=0,I=0;for(const k of MR){const x=step(S,T,k,constant,rate);S=x.S;T=x.T;A+=x.dep;I+=x.i}return{T,A,I}};
+ const solve=rate=>{if(!n)return fal;if(!rate&&!am.length&&!mv.length&&!pg.some(x=>x.d>today))return fal/n;if(forecast(0,rate).T>=meta)return 0;let lo=0,hi=Math.max(1,fal/n+sum(am.filter(z=>z.t==='aporte'))/n);while(forecast(hi,rate).T<meta&&hi<1e12)hi*=2;for(let i=0;i<55;i++){const mid=(lo+hi)/2;if(forecast(mid,rate).T<meta)lo=mid;else hi=mid}return hi};
+ const mensal=solve(r),mensal0=solve(0),rec=forecast(mensal),aportes=n?rec.A:fal,rendEst=n?rec.I:0;
+ let sal=0,dest=0,plan=0,proj=util,projS=disp;const rows=M.map((k,i)=>{
+  const a=byMonth(am,k,i),g=byMonth(apg,k,i),c=byMonth(acx,k,i),ap=planned(k),re=[0,1].map(q=>sum(a.filter(z=>z.q===q&&APORTE.includes(z.t)))),ren=sum(a.filter(z=>z.t==='rend')),sq=sum(a.filter(z=>z.t==='saque')),dp=sum(g),eu=sum(c,cxv),da=sum(g.filter(z=>z.av));
+  sal+=re[0]+re[1]+ren-sq-dp-eu;dest+=re[0]+re[1]+ren-sq-da;plan=plan*(1+r)+ap[0]+ap[1];
+  const fut=k>=hoje;if(fut){const x=step(projS,proj,k);proj=x.T;projS=x.S}
+  const real=at(am,k),realAp=sum(real.filter(z=>APORTE.includes(z.t)));
+  return{k,ap,re,ren,dp,sal,dest,plan,proj:fut?proj:dest,projS:fut?projS:sal,fut,st:k>hoje?'Futuro':realAp>=ap[0]+ap[1]?'Em dia':k===hoje?'Este mês':realAp>0?'Parcial':'Atrasado'}
+ });
+ const fimP=rows.find(x=>x.k===lim)?.proj??util,ating=util>=meta?hoje:rows.find(x=>x.proj>=meta)?.k||null,pq=[0,1].map(q=>sum(apg.filter(z=>z.q===q))),ac=am.filter(z=>z.t==='acerto'),split=Math.min(100,num(p.set.split,50))/100;
+ const dif=pq[0]*(1-split)-pq[1]*split-sum(ac.filter(z=>z.q===1))+sum(ac.filter(z=>z.q===0));
+ return{rows,meta,destinado,pago,euros,disp,gu,rend,falta:fal,pct:meta?Math.min(100,Math.max(0,util)/meta*100):100,meses:n,util,avulso,lim,de:MR[0]||null,mensal0,aportes,rendEst,r,mensal,fimP,ating,dif,minS:Math.min(0,...rows.filter(x=>x.fut).map(x=>x.projS))}
+}
 function simula(v,r,n,prog=0,extra=0,ret=0){let s=0;for(let i=0;i<n;i++){s=s*(1+r)+2*v*Math.pow(1+prog,Math.floor(i/12))+(i%12===11?extra:0)}return Math.max(0,s-ret)}
 function cambioRes(ST,B){const L=ST.cambio||[],E=L.filter(x=>x.m==='EUR'),q=E.reduce((a,x)=>a+num(x.q),0),us=E.reduce((a,x)=>a+Math.min(num(x.u),num(x.q)),0),c=E.reduce((a,x)=>a+num(x.q)*num(x.r)*(1+num(x.i)/100)+num(x.t),0);return{q,saldo:q-us,c,med:q?c/q:0,precisa:B.eur,falta:Math.max(0,B.eur-(q-us)),pct:B.eur?Math.min(100,(q-us)/B.eur*100):0}}
 
