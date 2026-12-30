@@ -23,7 +23,7 @@ let ST,UNDO=[],V='inicio',SUB='',ARG='',ui={cid:null,cat:'',q:'',ord:'',preco:''
 // Três conceitos: principal = "Minha viagem"; atual = roteiro em edição (ela ou uma alternativa); pré-visualização = plano montado na hora por planoDe(), fora do estado
 const VAZIO=newPlan('Nova viagem','');
 const plano=id=>ST.planos.find(p=>p.id===id),MAIN=()=>plano(ST.principal)||VAZIO,temViagem=()=>!!plano(ST.principal);
-const soMain=()=>V==='inicio'||V==='financas'&&['resumo','meta','mov'].includes(SUB);
+const soMain=()=>V==='inicio'||V==='financas'&&['resumo','meta','mov','flexivel'].includes(SUB);
 const P=()=>soMain()?MAIN():plano(ST.atual)||MAIN(),alt=()=>!soMain()&&!!plano(ST.atual)&&ST.atual!==ST.principal;
 const city=k=>cityOf(ST,k),atr=k=>atrOf(ST,k),nm=k=>esc(city(k)?.n);
 let tt;const toast=(m,u=1)=>{clearTimeout(tt);$('tmsg').textContent=m;$('toast').lastElementChild.hidden=!u;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,6000)};
@@ -63,7 +63,7 @@ const ACT={};document.addEventListener('click',e=>{const b=e.target.closest('[da
 const VIEWS={};
 const NAV=[['inicio','Início','home'],['explorar','Explorar','bus'],['viagem','Minha viagem','cal'],['financas','Finanças','wal'],['mais','Mais','more']];
 // Partes de cada área. A primeira é a padrão. O nome vazio não aparece nas abas
-const ROT={inicio:{'':'',resumo:''},explorar:{roteiros:'Roteiros',passeios:'Passeios',cidades:'Cidades',favoritos:'Favoritos',mapa:'',juntos:'',comparar:'',descobrir:'',orcar:'',precos:'',previa:''},viagem:{resumo:'Resumo',cidades:'Cidades',dias:'Dia a dia',jogos:'Jogos',transporte:'',mapa:''},financas:{resumo:'',orcamento:'',meta:'',mov:'',economizar:'',sim:''},mais:{menu:'',checklist:'',casal:'',salvos:'',compartilhar:'',backup:'',fontes:''},montar:{1:'',2:'',3:'',4:'',5:'',6:'',7:''}};
+const ROT={inicio:{'':'',resumo:''},explorar:{roteiros:'Roteiros',passeios:'Passeios',cidades:'Cidades',favoritos:'Favoritos',mapa:'',juntos:'',comparar:'',descobrir:'',orcar:'',precos:'',previa:''},viagem:{resumo:'Resumo',cidades:'Cidades',dias:'Dia a dia',jogos:'Jogos',transporte:'',mapa:''},financas:{resumo:'',flexivel:'',orcamento:'',meta:'',mov:'',economizar:'',sim:''},mais:{menu:'',checklist:'',casal:'',salvos:'',compartilhar:'',backup:'',fontes:''},montar:{1:'',2:'',3:'',4:'',5:'',6:'',7:''}};
 const ALIAS={destinos:'explorar/mapa',experiencias:'explorar/passeios',roteiro:'viagem/resumo',copa:'viagem/jogos',orcamento:'financas/orcamento',meta:'financas/meta',checklist:'mais/checklist',comparar:'explorar/comparar',casal:'mais/casal',backup:'mais/backup',cidades:'explorar/cidades',noites:'viagem/cidades',dias:'viagem/dias',custos:'financas/orcamento'};
 const FOCO=()=>V==='montar'||V==='explorar'&&['descobrir','previa'].includes(SUB);
 let memo={};const B=()=>memo.b??=budget(ST,P()),SCH=()=>memo.s??=schedule(ST,P()),BM=()=>memo.bm??=MAIN()===P()?B():budget(ST,MAIN()),FIN=()=>memo.f??=finance(ST,MAIN(),BM());
